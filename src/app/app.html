@@ -1,0 +1,291 @@
+<div class="app-shell">
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Nebula — на главную">
+      <span class="brand-mark">
+        <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <path d="M16 3.5 19.3 12.7 28.5 16l-9.2 3.3L16 28.5l-3.3-9.2L3.5 16l9.2-3.3L16 3.5Z" fill="currentColor"/>
+          <circle cx="16" cy="16" r="3.2" fill="#fff"/>
+        </svg>
+      </span>
+      <span class="brand-name">NEBULA<span class="brand-dot">.</span></span>
+      <span class="brand-divider"></span>
+      <span class="brand-caption">WEBGPU LAB</span>
+    </a>
+
+    <nav class="main-nav" aria-label="Основная навигация">
+      <button class="nav-link" [class.active]="modal() === null" (click)="closeModal()">Эксперимент</button>
+      <button class="nav-link" [class.active]="modal() === 'capabilities'" (click)="openModal('capabilities')">Возможности GPU</button>
+      <button class="nav-link" [class.active]="modal() === 'shaders'" (click)="openModal('shaders')">Шейдеры <span class="nav-code">&lt;/&gt;</span></button>
+    </nav>
+
+    <div class="connection" [class]="'connection ' + status()">
+      <span class="connection-dot"></span>
+      {{ status() === 'ready' ? 'WebGPU активен' : status() === 'loading' ? 'Подключение GPU' : 'WebGPU недоступен' }}
+    </div>
+  </header>
+
+  <main>
+    <section class="intro" aria-labelledby="page-title">
+      <div>
+        <div class="eyebrow"><span>ЭКСПЕРИМЕНТ 001</span><i></i>REAL-TIME SIMULATION</div>
+        <h1 id="page-title">Частицы. Гравитация. <span>WebGPU.</span></h1>
+        <p>Немного управляемого хаоса — целиком на вашем видеочипе.</p>
+      </div>
+      <div class="pipeline-legend" aria-label="Этапы обработки кадра">
+        <span><b>01</b> COMPUTE</span><i>→</i><span><b>02</b> RENDER</span><i>→</i><span><b>03</b> POST FX</span>
+      </div>
+    </section>
+
+    <section class="workspace" aria-label="Интерактивная WebGPU лаборатория">
+      <div class="visual-column">
+        <div class="stage" #stage [class.is-dragging]="dragging">
+          <canvas
+            #sceneCanvas
+            aria-label="Интерактивная симуляция гравитации частиц на WebGPU"
+            (pointerdown)="onPointerDown($event)"
+            (pointermove)="onPointerMove($event)"
+            (pointerup)="onPointerUp($event)"
+            (pointercancel)="onPointerUp($event)"
+            (wheel)="onWheel($event)"
+          ></canvas>
+          <div class="stage-grid" aria-hidden="true"></div>
+          <div class="stage-topbar">
+            <div class="scene-label"><span class="live-dot" [class.paused-dot]="paused()"></span>{{ paused() ? 'СИМУЛЯЦИЯ НА ПАУЗЕ' : 'СЦЕНА В РЕАЛЬНОМ ВРЕМЕНИ' }}</div>
+            <div class="stage-actions">
+              <span class="scene-file">particle_field.wgsl</span>
+              <button class="icon-button" type="button" aria-label="Сбросить камеру" title="Сбросить камеру" (click)="resetCamera()">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 8V4m0 0h4M4 4l3.5 3.5M20 16v4m0 0h-4m4 0-3.5-3.5M8 20H4v-4m0 4 3.5-3.5M16 4h4v4m0-4-3.5 3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+              <button class="icon-button" type="button" aria-label="Полноэкранный режим" title="Полноэкранный режим" (click)="toggleFullscreen()">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+            </div>
+          </div>
+
+          @if (status() === 'loading') {
+            <div class="stage-message">
+              <div class="gpu-loader"><span></span><span></span><span></span></div>
+              <h2>Подключаемся к вашему GPU</h2>
+              <p>Создаём буферы и компилируем WGSL-шейдеры…</p>
+            </div>
+          }
+          @if (status() === 'error') {
+            <div class="stage-message error-message">
+              <div class="error-icon">!</div>
+              <h2>Сцена не запустилась</h2>
+              <p>{{ errorMessage() }}</p>
+              <span>Попробуйте актуальный Chrome или Edge с аппаратным ускорением.</span>
+            </div>
+          }
+
+          <div class="stage-bottom">
+            <div class="scene-metrics">
+              <div><strong>{{ stats().fps }}</strong><span>FPS</span></div>
+              <i></i>
+              <div><strong>{{ formatCount(count()) }}</strong><span>ЧАСТИЦ</span></div>
+            </div>
+            <div class="interaction-hint">
+              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="5.5" y="2" width="9" height="15" rx="4.5" stroke="currentColor" stroke-width="1.2"/><path d="M10 2v5" stroke="currentColor" stroke-width="1.2"/></svg>
+              <span>Вращайте мышью <b>·</b> Клик — импульс <b>·</b> Колесо — масштаб</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="metric-cards">
+          <article class="metric-card">
+            <div class="metric-icon compute-icon">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M9 1v3m6-3v3M9 20v3m6-3v3M1 9h3m-3 6h3m16-6h3m-3 6h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="m10 9 5 3-5 3V9Z" fill="currentColor"/></svg>
+            </div>
+            <div class="metric-content"><span>COMPUTE PASS</span><strong>{{ formatMs(stats().computeMs) }}</strong></div>
+            <span class="metric-note">64 потока / группа</span>
+          </article>
+          <article class="metric-card">
+            <div class="metric-icon render-icon">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m12 2 8.5 5v10L12 22l-8.5-5V7L12 2Z" stroke="currentColor" stroke-width="1.5"/><path d="m3.5 7 8.5 5 8.5-5M12 12v10" stroke="currentColor" stroke-width="1.5"/></svg>
+            </div>
+            <div class="metric-content"><span>RENDER PASS</span><strong>{{ formatMs(stats().renderMs) }}</strong></div>
+            <span class="metric-note">HDR · 4× MSAA</span>
+          </article>
+          <article class="metric-card">
+            <div class="metric-icon memory-icon">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M7 10v4m3-4v4m4-4v4m3-4v4M6 3v3m4-3v3m4-3v3m4-3v3M6 18v3m4-3v3m4-3v3m4-3v3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            </div>
+            <div class="metric-content"><span>PARTICLE BUFFER</span><strong>{{ stats().bufferMb.toFixed(2) }} <small>MB</small></strong></div>
+            <span class="metric-note">Storage · read / write</span>
+          </article>
+        </div>
+      </div>
+
+      <aside class="controls-column">
+        <section class="panel controls-panel" aria-labelledby="controls-title">
+          <div class="panel-heading">
+            <div>
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7h8m4 0h4M4 17h3m4 0h9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="14" cy="7" r="2" stroke="currentColor" stroke-width="1.5"/><circle cx="9" cy="17" r="2" stroke="currentColor" stroke-width="1.5"/></svg>
+              <h2 id="controls-title">Параметры</h2>
+            </div>
+            <button class="reset-icon" aria-label="Сбросить все параметры" title="Сбросить параметры" (click)="reset()">
+              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4.2 6.3A7 7 0 1 1 3 12M4 2.8v4h4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </div>
+
+          <div class="control-group preset-group">
+            <label>СЦЕНАРИЙ</label>
+            <div class="segmented-control">
+              <button [class.selected]="preset() === 'nebula'" (click)="applyPreset('nebula')">
+                <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="2" fill="currentColor"/><ellipse cx="8" cy="8" rx="7" ry="3" transform="rotate(-35 8 8)" stroke="currentColor"/></svg>Небула
+              </button>
+              <button [class.selected]="preset() === 'vortex'" (click)="applyPreset('vortex')">
+                <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M13.5 5.5c-1-3-7-3.5-9.5-1s-1 6 2 6.5 6-1 5.5-3-3-3-4.5-1.5 0 3 1.5 2" stroke="currentColor" stroke-linecap="round"/></svg>Вихрь
+              </button>
+              <button [class.selected]="preset() === 'orbit'" (click)="applyPreset('orbit')">
+                <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="4.5" stroke="currentColor"/><circle cx="12" cy="3" r="1.5" fill="currentColor"/></svg>Орбита
+              </button>
+            </div>
+          </div>
+
+          <div class="control-group slider-group">
+            <div class="slider-heading"><label for="particles">Количество частиц</label><output>{{ formatCount(count()) }}</output></div>
+            <input id="particles" type="range" min="4096" max="131072" step="4096" [value]="count()" [style.background]="rangeTrack(count(), 4096, 131072)" (input)="setCount($event)" />
+            <div class="range-labels"><span>4 096</span><span>131 072</span></div>
+          </div>
+
+          <div class="control-group slider-group">
+            <div class="slider-heading"><label for="gravity">Сила гравитации</label><output>{{ gravity().toFixed(2) }} <span>G</span></output></div>
+            <input id="gravity" type="range" min="0" max="2" step="0.05" [value]="gravity()" [style.background]="rangeTrack(gravity(), 0, 2)" (input)="setGravity($event)" />
+            <div class="range-labels"><span>Невесомость</span><span>Притяжение</span></div>
+          </div>
+
+          <div class="control-group slider-group">
+            <div class="slider-heading"><label for="speed">Скорость времени</label><output>{{ speed().toFixed(1) }}<span>×</span></output></div>
+            <input id="speed" type="range" min="0.2" max="2" step="0.1" [value]="speed()" [style.background]="rangeTrack(speed(), 0.2, 2)" (input)="setSpeed($event)" />
+          </div>
+
+          <div class="control-group slider-group compact-slider">
+            <div class="slider-heading"><label for="size">Размер частиц</label><output>{{ size().toFixed(1) }}<span>×</span></output></div>
+            <input id="size" type="range" min="0.4" max="2.2" step="0.1" [value]="size()" [style.background]="rangeTrack(size(), 0.4, 2.2)" (input)="setSize($event)" />
+          </div>
+
+          <div class="control-group palette-group">
+            <label>ЦВЕТОВАЯ ПАЛИТРА</label>
+            <div class="palette-options">
+              <button class="palette-button violet" [class.selected]="palette() === 0" (click)="setPalette(0)" aria-label="Фиолетовая палитра" title="Ультрафиолет"><span></span></button>
+              <button class="palette-button mint" [class.selected]="palette() === 1" (click)="setPalette(1)" aria-label="Бирюзовая палитра" title="Аврора"><span></span></button>
+              <button class="palette-button amber" [class.selected]="palette() === 2" (click)="setPalette(2)" aria-label="Оранжевая палитра" title="Солнечная вспышка"><span></span></button>
+              <span class="palette-name">{{ palette() === 0 ? 'Ультрафиолет' : palette() === 1 ? 'Аврора' : 'Солнечная вспышка' }}</span>
+            </div>
+          </div>
+
+          <div class="toggle-list">
+            <div class="toggle-row">
+              <div><span>Bloom</span><small>Мягкое HDR-свечение</small></div>
+              <button class="switch" role="switch" [attr.aria-checked]="bloom()" aria-label="Bloom" [class.on]="bloom()" (click)="toggleBloom()"><span></span></button>
+            </div>
+            <div class="toggle-row">
+              <div><span>Вращение камеры</span><small>Автоматический облёт сцены</small></div>
+              <button class="switch" role="switch" [attr.aria-checked]="autoRotate()" aria-label="Вращение камеры" [class.on]="autoRotate()" (click)="toggleRotation()"><span></span></button>
+            </div>
+          </div>
+
+          <div class="playback-controls">
+            <button class="pause-button" (click)="togglePause()" [disabled]="status() !== 'ready'">
+              @if (paused()) {
+                <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m7 4 9 6-9 6V4Z" fill="currentColor"/></svg>Продолжить
+              } @else {
+                <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M6 4h3v12H6zm5 0h3v12h-3z" fill="currentColor"/></svg>Пауза
+              }
+            </button>
+            <button class="restart-button" aria-label="Начать симуляцию заново" title="Начать заново" (click)="reset()">
+              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4.2 6.3A7 7 0 1 1 3 12M4 2.8v4h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </div>
+        </section>
+
+        <section class="panel device-panel" aria-labelledby="device-title">
+          <div class="device-heading"><h2 id="device-title">Под капотом</h2><span class="tiny-badge">WEBGPU</span></div>
+          <div class="device-stats">
+            <div class="device-adapter">
+              <span>GPU АДАПТЕР</span>
+              <strong [title]="deviceInfo()?.adapter || ''">{{ deviceInfo()?.adapter || 'Определение адаптера…' }}</strong>
+            </div>
+            <div class="scene-memory" title="Созданные буферы и HDR/MSAA/depth-текстуры, без скрытых аллокаций драйвера">
+              <span>ОЦЕНКА ПАМЯТИ СЦЕНЫ</span>
+              <strong>≈ {{ stats().estimatedMemoryMb.toFixed(1) }} <small>MB</small></strong>
+            </div>
+          </div>
+          <div class="capability-tags"><span>Compute</span><span>Instancing</span><span>Render bundles</span><span>4× MSAA</span><span>HDR texture</span><span>Indirect draw</span></div>
+          <button class="details-button" (click)="openModal('capabilities')">Все возможности устройства <span>↗</span></button>
+        </section>
+      </aside>
+    </section>
+
+    <footer class="page-footer">
+      <span><i class="footer-dot"></i> Работает локально на вашем GPU</span>
+      <span>ANGULAR 21 <b>·</b> WGSL <b>·</b> БЕЗ ГРАФИЧЕСКИХ БИБЛИОТЕК</span>
+    </footer>
+  </main>
+</div>
+
+@if (modal()) {
+  <div class="modal-backdrop" (click)="closeModal()">
+    @if (modal() === 'capabilities') {
+      <section class="modal capabilities-modal" role="dialog" aria-modal="true" aria-labelledby="capabilities-title" (click)="$event.stopPropagation()">
+        <div class="modal-header">
+          <div><span class="modal-eyebrow">DEVICE INSPECTOR</span><h2 id="capabilities-title">Ваш GPU. Без посредников.</h2><p>Реальные возможности адаптера, с которым работает эта сцена.</p></div>
+          <button class="modal-close" aria-label="Закрыть" (click)="closeModal()">×</button>
+        </div>
+        <div class="adapter-card">
+          <div class="adapter-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M9 2v4m6-4v4M9 18v4m6-4v4M2 9h4m-4 6h4m12-6h4m-4 6h4" stroke="currentColor" stroke-width="1.5"/></svg></div>
+          <div><span>АКТИВНЫЙ АДАПТЕР</span><strong>{{ deviceInfo()?.adapter || 'Определение адаптера…' }}</strong></div>
+          <span class="adapter-status"><i></i>Подключён</span>
+        </div>
+        <div class="device-feature-grid">
+          <div><strong>64</strong><span>потока в workgroup</span></div>
+          <div><strong>4×</strong><span>multisample anti-aliasing</span></div>
+          <div><strong>{{ formatCount(131072) }}</strong><span>максимум частиц</span></div>
+          <div><strong>{{ deviceInfo()?.timestampSupported ? 'ON' : 'OFF' }}</strong><span>timestamp queries</span></div>
+        </div>
+        <div class="modal-columns">
+          <div>
+            <h3>Используется в демо</h3>
+            <ul class="feature-checklist">
+              <li><i>✓</i><span><strong>Compute pipeline</strong><small>Физика частиц на GPU каждый кадр</small></span></li>
+              <li><i>✓</i><span><strong>Storage & uniform buffers</strong><small>Данные частиц, камеры и симуляции</small></span></li>
+              <li><i>✓</i><span><strong>Render bundles + indirect draw</strong><small>Отрисовка ядра одной записанной командой</small></span></li>
+              <li><i>✓</i><span><strong>Textures, depth & MSAA</strong><small>Процедурная текстура и HDR-цель rgba16float</small></span></li>
+              <li><i>✓</i><span><strong>Post-processing</strong><small>Bloom, ACES tone mapping и виньетка</small></span></li>
+            </ul>
+          </div>
+          <div>
+            <h3>Лимиты адаптера</h3>
+            <div class="limits-table">
+              @for (limit of deviceLimits(); track limit[0]) {
+                <div><span>{{ limit[0] }}</span><strong>{{ formatLimit(limit[0], limit[1]) }}</strong></div>
+              } @empty {
+                <p class="empty-state">Лимиты появятся после подключения GPU.</p>
+              }
+            </div>
+          </div>
+        </div>
+        @if (deviceInfo(); as info) {
+          <div class="supported-features"><h3>Дополнительные feature flags <span>{{ info.features.length }}</span></h3><div>@for (feature of info.features; track feature) {<span>{{ feature }}</span>} @empty {<small>Базовый набор WebGPU</small>}</div></div>
+        }
+      </section>
+    } @else {
+      <section class="modal shader-modal" role="dialog" aria-modal="true" aria-labelledby="shaders-title" (click)="$event.stopPropagation()">
+        <div class="modal-header">
+          <div><span class="modal-eyebrow">UNDER THE HOOD</span><h2 id="shaders-title">Вся магия — на WGSL.</h2><p>Настоящий исходный код, который выполняется в этой сцене.</p></div>
+          <button class="modal-close" aria-label="Закрыть" (click)="closeModal()">×</button>
+        </div>
+        <div class="shader-tabs" role="tablist" aria-label="WGSL шейдеры">
+          @for (tab of shaderTabs; track tab) {
+            <button role="tab" [attr.aria-selected]="shaderTab() === tab" [class.selected]="shaderTab() === tab" (click)="selectShader(tab)">{{ shaderSources[tab].label }}</button>
+          }
+        </div>
+        <div class="code-window">
+          <div class="code-titlebar"><span><i></i><i></i><i></i></span><strong>{{ shaderSources[shaderTab()].file }}</strong><span class="wgsl-badge">WGSL</span></div>
+          <pre><code>{{ shaderSources[shaderTab()].source }}</code></pre>
+        </div>
+      </section>
+    }
+  </div>
+}

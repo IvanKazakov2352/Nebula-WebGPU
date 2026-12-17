@@ -1,0 +1,79 @@
+:root {
+  color-scheme: dark;
+  font-family: 'Manrope', sans-serif;
+  background: #090a0f;
+  color: #eeedf5;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  --background: #090a0f;
+  --panel: #11121a;
+  --border: #242531;
+  --muted: #858693;
+  --purple: #9b87ff;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-width: 320px;
+  min-height: 100%;
+  background: var(--background);
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background:
+    radial-gradient(ellipse 65% 35% at 52% -5%, rgba(107, 84, 181, 0.07), transparent 75%),
+    var(--background);
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button {
+  color: inherit;
+}
+
+button:not(:disabled),
+a {
+  cursor: pointer;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible {
+  outline: 2px solid #ad99ff;
+  outline-offset: 3px;
+}
+
+::selection {
+  color: #fff;
+  background: rgba(155, 135, 255, 0.45);
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0c0d13;
+}
+
+::-webkit-scrollbar-thumb {
+  border: 2px solid #0c0d13;
+  border-radius: 8px;
+  background: #363744;
+}

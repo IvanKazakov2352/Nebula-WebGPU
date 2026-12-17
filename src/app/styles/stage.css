@@ -1,0 +1,353 @@
+/** WebGPU canvas, scene overlays, loading states, and frame metric cards. */
+.stage {
+  position: relative;
+  height: clamp(430px, 53.5vh, 590px);
+  min-height: 400px;
+  overflow: hidden;
+  border: 1px solid #292a38;
+  border-radius: 14px;
+  background:
+    radial-gradient(circle at 50% 48%, rgba(88, 55, 161, 0.16), transparent 35%),
+    #03040a;
+  box-shadow: 0 16px 45px rgba(0, 0, 0, 0.15), inset 0 1px rgba(255, 255, 255, 0.025);
+  isolation: isolate;
+}
+
+.stage::after {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  box-shadow: inset 0 0 70px rgba(0, 0, 0, 0.25);
+  content: '';
+  pointer-events: none;
+}
+
+.stage canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+
+.stage canvas:active {
+  cursor: grabbing;
+}
+
+.stage-grid {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  opacity: 0.12;
+  background-image:
+    linear-gradient(rgba(132, 126, 174, 0.13) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(132, 126, 174, 0.13) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.35), transparent 68%);
+  pointer-events: none;
+}
+
+.stage-topbar,
+.stage-bottom {
+  position: absolute;
+  right: 21px;
+  left: 21px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.stage-topbar {
+  top: 18px;
+}
+
+.scene-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #a5a5b4;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 8px;
+  font-weight: 500;
+  letter-spacing: 1.3px;
+}
+
+.live-dot {
+  width: 5px;
+  height: 5px;
+  animation: live-pulse 2s infinite;
+}
+
+.live-dot.paused-dot {
+  background: #d2ab69;
+  box-shadow: 0 0 9px rgba(210, 171, 105, 0.5);
+  animation: none;
+}
+
+.stage-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  pointer-events: auto;
+}
+
+.scene-file {
+  margin-right: 7px;
+  color: #4e4f60;
+  font-family: monospace;
+  font-size: 9px;
+}
+
+.icon-button,
+.reset-icon,
+.modal-close {
+  display: grid;
+  padding: 0;
+  place-items: center;
+  border: 1px solid #2b2c39;
+  border-radius: 7px;
+  color: #828391;
+  background: rgba(15, 16, 25, 0.66);
+  transition: color 150ms, border-color 150ms, background 150ms;
+}
+
+.icon-button {
+  width: 30px;
+  height: 30px;
+}
+
+.icon-button svg {
+  width: 15px;
+  height: 15px;
+}
+
+.icon-button:hover,
+.reset-icon:hover {
+  border-color: #4c465f;
+  color: #d2c8f6;
+  background: #1b1a26;
+}
+
+.stage-bottom {
+  bottom: 18px;
+}
+
+.scene-metrics {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.scene-metrics > div {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+}
+
+.scene-metrics strong {
+  color: #e6e3f0;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 17px;
+  font-weight: 500;
+  letter-spacing: -0.4px;
+}
+
+.scene-metrics span {
+  color: #626371;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 7px;
+  font-weight: 600;
+  letter-spacing: 1px;
+}
+
+.scene-metrics i {
+  width: 1px;
+  height: 17px;
+  background: #2d2e3a;
+}
+
+.interaction-hint {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #555664;
+  font-size: 8px;
+}
+
+.interaction-hint svg {
+  width: 15px;
+  height: 15px;
+}
+
+.interaction-hint b {
+  margin: 0 3px;
+  color: #3d3e49;
+  font-weight: 400;
+}
+
+.stage-message {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  padding: 40px;
+  text-align: center;
+  background: radial-gradient(circle at center, #131022, #05060b 65%);
+}
+
+.stage-message h2 {
+  margin: 24px 0 8px;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.stage-message p {
+  max-width: 500px;
+  margin: 0;
+  color: #888795;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.gpu-loader {
+  position: relative;
+  width: 60px;
+  height: 60px;
+}
+
+.gpu-loader span {
+  position: absolute;
+  inset: 0;
+  border: 1px solid rgba(155, 135, 255, 0.55);
+  border-radius: 50%;
+  animation: loader-orbit 2.4s linear infinite;
+}
+
+.gpu-loader span:nth-child(2) {
+  transform: rotateX(65deg);
+  animation-direction: reverse;
+}
+
+.gpu-loader span:nth-child(3) {
+  transform: rotateY(65deg);
+  animation-duration: 1.8s;
+}
+
+.error-icon {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border: 1px solid #633c50;
+  border-radius: 50%;
+  color: #e88ca9;
+  background: #23141e;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 23px;
+}
+
+.error-message > span {
+  margin-top: 18px;
+  color: #595a68;
+  font-size: 10px;
+}
+
+.metric-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 11px;
+  margin-top: 11px;
+}
+
+.metric-card {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: 77px;
+  padding: 13px 15px;
+  border: 1px solid #23242f;
+  border-radius: 11px;
+  background: linear-gradient(115deg, #11121a, #0f1017);
+}
+
+.metric-icon {
+  display: grid;
+  flex: 0 0 auto;
+  width: 35px;
+  height: 35px;
+  margin-right: 12px;
+  place-items: center;
+  border: 1px solid #2f2944;
+  border-radius: 9px;
+  color: #a48ef7;
+  background: #191525;
+}
+
+.metric-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.render-icon {
+  border-color: #223a3b;
+  color: #6cc5b5;
+  background: #10201f;
+}
+
+.memory-icon {
+  border-color: #333042;
+  color: #b0a6d3;
+  background: #191824;
+}
+
+.metric-content {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.metric-content > span {
+  overflow: hidden;
+  color: #696a78;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 7px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.metric-content strong {
+  color: #e0ddea;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 17px;
+  font-weight: 500;
+  letter-spacing: -0.3px;
+  white-space: nowrap;
+}
+
+.metric-content small {
+  color: #777684;
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.metric-note {
+  margin-left: auto;
+  padding-left: 8px;
+  color: #51525e;
+  font-size: 7px;
+  line-height: 1.5;
+  text-align: right;
+  white-space: nowrap;
+}
